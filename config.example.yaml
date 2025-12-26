@@ -1,0 +1,220 @@
+# Database Health Monitor Configuration
+
+databases:
+  # PostgreSQL Example
+  - name: postgres-prod
+    type: postgresql
+    host: localhost
+    port: 5432
+    database: production
+    user: db_monitor
+    password: ${POSTGRES_PASSWORD}  # Use environment variables for secrets
+    pool_size: 5
+    max_overflow: 10
+    pool_timeout: 30
+    
+  # MySQL Example
+  - name: mysql-prod
+    type: mysql
+    host: localhost
+    port: 3306
+    database: production
+    user: db_monitor
+    password: ${MYSQL_PASSWORD}
+    pool_size: 5
+    max_overflow: 10
+    pool_timeout: 30
+
+# Monitoring Configuration
+monitoring:
+  # Query performance thresholds
+  slow_query_threshold_ms: 1000  # Queries slower than 1 second
+  very_slow_query_threshold_ms: 5000  # Queries slower than 5 seconds
+  
+  # Connection pool monitoring
+  connection_pool_warning_threshold: 70  # Percentage
+  connection_pool_critical_threshold: 90  # Percentage
+  
+  # Replication lag thresholds
+  replication_lag_warning_ms: 5000  # 5 seconds
+  replication_lag_critical_ms: 30000  # 30 seconds
+  
+  # Monitoring intervals
+  health_check_interval: 30  # seconds
+  metrics_collection_interval: 10  # seconds
+  index_analysis_interval: 3600  # 1 hour
+  
+  # Query sampling
+  sample_queries: true
+  sample_rate: 0.1  # Sample 10% of queries for detailed analysis
+
+# Query Killer Configuration
+query_killer:
+  enabled: true
+  
+  # Automatic killing thresholds
+  max_execution_time_seconds: 300  # 5 minutes
+  max_idle_time_seconds: 600  # 10 minutes
+  
+  # Safety controls
+  dry_run: false  # Set to true to only log without killing
+  require_confirmation: true  # Require manual approval for kills
+  
+  # Exclusions
+  exclude_users: 
+    - postgres
+    - mysql
+    - root
+    - admin
+  
+  exclude_databases:
+    - postgres
+    - mysql
+    - information_schema
+    - performance_schema
+  
+  exclude_query_patterns:
+    - "^VACUUM"
+    - "^ANALYZE"
+    - "^REINDEX"
+    - "^CREATE INDEX CONCURRENTLY"
+  
+  # Rate limiting
+  max_kills_per_minute: 5
+  cooldown_period_seconds: 60
+
+# Index Optimization Configuration
+index_optimizer:
+  enabled: true
+  
+  # Analysis settings
+  min_table_size_mb: 10  # Only analyze tables larger than 10MB
+  min_query_count: 100  # Minimum queries to consider for recommendations
+  min_execution_time_ms: 100  # Only consider queries slower than 100ms
+  
+  # Recommendation thresholds
+  min_impact_percentage: 10  # Only suggest indexes with >10% improvement
+  max_index_size_mb: 500  # Don't suggest indexes larger than 500MB
+  
+  # Unused index detection
+  detect_unused_indexes: true
+  unused_threshold_days: 30  # Mark index as unused after 30 days
+  
+  # Safety
+  auto_apply: false  # Never auto-apply index changes
+  create_concurrently: true  # Use CREATE INDEX CONCURRENTLY
+
+# Alerting Configuration
+alerts:
+  # Prometheus metrics export
+  prometheus:
+    enabled: true
+    port: 9090
+    path: /metrics
+  
+  # Slack notifications
+  slack:
+    enabled: false
+    webhook_url: ${SLACK_WEBHOOK_URL}
+    channel: "#database-alerts"
+    username: "DB Monitor"
+    alert_on:
+      - slow_queries
+      - replication_lag
+      - connection_pool_exhaustion
+      - query_killed
+  
+  # PagerDuty integration
+  pagerduty:
+    enabled: false
+    api_key: ${PAGERDUTY_API_KEY}
+    service_key: ${PAGERDUTY_SERVICE_KEY}
+    severity_mapping:
+      critical: "critical"
+      warning: "warning"
+      info: "info"
+  
+  # Email alerts
+  email:
+    enabled: false
+    smtp_host: smtp.gmail.com
+    smtp_port: 587
+    smtp_user: ${SMTP_USER}
+    smtp_password: ${SMTP_PASSWORD}
+    from_address: dbmonitor@example.com
+    to_addresses:
+      - dba-team@example.com
+
+# Web Dashboard Configuration
+dashboard:
+  enabled: true
+  host: 0.0.0.0
+  port: 5000
+  debug: false
+  
+  # Authentication
+  auth:
+    enabled: true
+    type: basic  # basic, oauth, ldap
+    username: ${DASHBOARD_USER}
+    password: ${DASHBOARD_PASSWORD}
+  
+  # Security
+  cors:
+    enabled: true
+    origins:
+      - http://localhost:3000
+      - https://monitoring.example.com
+  
+  # Rate limiting
+  rate_limit:
+    enabled: true
+    requests_per_minute: 60
+
+# Logging Configuration
+logging:
+  level: INFO  # DEBUG, INFO, WARNING, ERROR, CRITICAL
+  format: json  # json, text
+  
+  # File logging
+  file:
+    enabled: true
+    path: logs/dbmonitor.log
+    max_size_mb: 100
+    backup_count: 10
+    rotation: daily
+  
+  # Console logging
+  console:
+    enabled: true
+    colorize: true
+  
+  # Log specific components
+  components:
+    query_monitor: INFO
+    connection_pool: INFO
+    replication_monitor: INFO
+    query_killer: WARNING
+    index_optimizer: INFO
+
+# Storage Configuration (for historical data)
+storage:
+  type: sqlite  # sqlite, postgresql, mysql
+  
+  # SQLite (for development/small deployments)
+  sqlite:
+    path: data/dbmonitor.db
+  
+  # PostgreSQL (for production)
+  postgresql:
+    host: localhost
+    port: 5432
+    database: dbmonitor
+    user: ${STORAGE_USER}
+    password: ${STORAGE_PASSWORD}
+  
+  # Data retention
+  retention:
+    slow_queries_days: 30
+    metrics_days: 90
+    recommendations_days: 365
